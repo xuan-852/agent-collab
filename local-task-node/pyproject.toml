@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-task-node"
+version = "0.1.0"
+description = "Deterministic local task ledger, runner wrapper, reconciler, and terminal dashboard for multi-agent workflows"
+requires-python = ">=3.10"
+
+[project.scripts]
+task = "tasknode.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

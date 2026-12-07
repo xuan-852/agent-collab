@@ -108,7 +108,7 @@ class DeepSeekFlashSummarizer:
     def __init__(
         self,
         config_path: Path,
-        provider: str = "a6api2",
+        provider: str = "openai",
         model: str = "deepseek-v4.1-flash",
     ) -> None:
         self.config_path = Path(config_path)

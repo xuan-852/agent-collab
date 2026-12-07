@@ -1,41 +1,96 @@
-# 本地多 Agent 协作工具
+# 本地多 Agent 协作工具（Agent Collab）
 
-这个目录包含 Gemini Web Bridge、Agent Collab Hub 和 Dot 事件桥。Gemini Bridge 连接浏览器中的 Gemini 网页。Hub 管理多 Agent 协作房间。Dot 事件桥将指定邮箱里的完成事件转给已订阅的 Dot。
+一套面向真实工程落地的本地多 Agent 协作工具箱，四个组件可以**按需拆分使用**，也可以串成完整闭环：
 
-Agent Mail 是独立的第三方依赖，需自行安装和配置。当前本机使用 [mcp_agent_mail_rust](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)。请先查看上游许可证及适用条款，本项目不包含该服务的源码或二进制。
+1. **Gemini Web Bridge（根目录）**：零 npm 依赖的本地 MCP + 浏览器扩展桥，让 Codex / OpenCode 等 MCP 客户端直接向浏览器里的 **Gemini 网页端（`gemini.google.com`）** 发送消息与本地附件并取回评审（跨 Windows / macOS / Linux）。
+2. **Local Task Node（`local-task-node/`，命令 `task`）**：零第三方依赖的确定性本机任务账本 + 进程指纹监控 + 终端实时卡点看板（`task watch`），专门管 OpenCode CLI 等长耗时本机任务的开工、完工、防双跑、断电对账和 Gemini 评审捞回。
+3. **Agent Collab Hub（`agent-collab/`）**：Windows 下的多 Agent 协作房间、Web 控制台与桌面浮窗 HUD，支持调度本机 **Codex CLI** 与 **Antigravity (`agy`) CLI**。
+4. **Dot 事件桥（`agent-collab/hub/dot_events.py`）**：将指定项目邮箱里的 `work.completed` 完成事件转发给已订阅的 Dot。
 
-## Gemini Web Bridge
+> **第三方依赖说明**：Agent Mail 为独立运行的第三方服务，需自行安装与配置（当前本机使用 [mcp_agent_mail_rust](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)）。本项目不包含该服务的源码或二进制，请先查阅上游许可证。
 
-需要 Node.js 18 或更新版本，以及支持扩展 Service Worker 的 Edge 或 Chrome。无需安装 npm 依赖。
+---
 
-1. 打开浏览器的扩展管理页，启用开发人员模式，加载本目录下的 `extension` 文件夹。
-2. 登录 Gemini 网页并打开对话，在扩展弹窗中选择要绑定的标签页。
-3. 在 Codex 的 MCP 配置中加入下面的配置，将路径替换为自己机器上的绝对路径。
+## 一、Gemini Web Bridge（2 分钟上手，零 npm 依赖）
+
+**环境要求**：Node.js 18+，支持 MV3 扩展的 Edge 或 Chrome。
+
+1. 打开 `edge://extensions`（或 `chrome://extensions`）→ 开启**开发人员模式** → **加载解压缩的扩展** → 选择本仓库下的 `extension/` 目录。
+2. 在浏览器打开 `https://gemini.google.com` 并进入对话 → 点击扩展图标 → 点击对应标签页的 **「绑定」**。
+3. 在 MCP 客户端里配置本仓库路径（替换为本机绝对路径）：
+
+### 接入 Codex（`~/.codex/config.toml`）
 
 ```toml
 [mcp_servers.gemini_web_bridge]
 command = "node"
-args = ["C:/path/to/gemini-web-bridge/mcp-server.mjs"]
+args = ["C:/path/to/agent-collab/mcp-server.mjs"]
 startup_timeout_sec = 30
 tool_timeout_sec = 360
 ```
 
-重启或刷新 MCP 客户端后可调用 `list_gemini_tabs`、`ask_web_gemini` 和 `get_latest_gemini_reply`。首次调用会启动本地服务，也可在 Windows 上运行 `start-bridge.bat`。健康检查地址是 `http://127.0.0.1:17890/health`。
+### 接入 OpenCode（`~/.config/opencode/opencode.json`）
 
-`codex-plugin` 是插件配置模板，使用前须将其中的 `ABSOLUTE_PATH_TO_GEMINI_WEB_BRIDGE` 替换为真实路径。扩展及服务需要访问本地 17890 端口。附件上传可能使用浏览器调试权限。Gemini 消息发送后若断线或超时，投递状态可能未知，重试前请先检查对话。
+```json
+{
+  "mcp": {
+    "gemini_web_bridge": {
+      "type": "local",
+      "command": ["node", "C:/path/to/agent-collab/mcp-server.mjs"],
+      "enabled": true
+    }
+  }
+}
+```
 
-运行本地测试：
+重启客户端后即可调用 `list_gemini_tabs`、`ask_web_gemini`、`get_latest_gemini_reply`。首次调用自动拉起本地服务（`http://127.0.0.1:17890/health`），Windows 上也可直接运行 `start-bridge.bat`。
+
+> **权限与防重发提示**
+> - 扩展的 `debugger` 权限**仅**在上传本地附件给 Gemini 网页时临时使用 CDP，不采集隐私数据。
+> - `codex-plugin/` 是 Codex 插件模板，使用前请替换其中的 `ABSOLUTE_PATH_TO_GEMINI_WEB_BRIDGE`。
+> - 若 Gemini 长思考期间断线或超时，投递状态未知，**重试前请先调用 `get_latest_gemini_reply` 或 `task review <单号> --pull`**，避免重复发送。
+
+运行测试（`bridge-connections.test.mjs` 包含真实心跳超时验证，约需 45 秒）：
 
 ```powershell
 node --test test/*.test.mjs
 ```
 
-测试使用 Node.js 24。插件运行需要 Node.js 18 或更新版本。
+---
 
-## Agent Collab 与 Dot 事件桥
+## 二、Local Task Node（`local-task-node/`，推荐配合 OpenCode CLI 使用）
 
-源码和安装说明见 [agent-collab/README.md](agent-collab/README.md)。运行记录默认位于用户目录下的 `.agent-collab`，Dot 配置和事件数据库位于用户配置目录，发布前请检查这些运行数据及配置。
+解决“云端总控断线后不知道本机进程死活、重复派单、看不清任务到底卡在哪”的痛点。零第三方依赖，仅需 Python 3.10+。
 
-## 发布状态
+```powershell
+cd local-task-node
+.\install-task-cmd.ps1   # 安装全局短命令 `task`
+task demo                # 跑一张无害自检单
+task watch               # 打开实时刷新的终端卡点看板
+```
 
-项目许可证尚未选择。发布前需确认各部分的版权归属和许可证，并检查配置、测试数据及历史记录。本地服务旨在本机使用，请勿直接暴露到公网。
+完整命令手册与 OpenCode 隔离工单示例见 [local-task-node/README.md](local-task-node/README.md)。
+
+---
+
+## 三、Agent Collab Hub 与 Dot 事件桥（Windows 进阶）
+
+完整安装与启动步骤见 [agent-collab/README.md](agent-collab/README.md)。运行数据默认写入 `~/.agent-collab`，Dot 事件配置默认位于 `~/.config/agent-collab/dot-events.env`。
+
+---
+
+## 四、关于 OpenCode 接入方式的对照表
+
+| 场景 | 状态 | 怎么用 |
+| :--- | :--- | :--- |
+| **OpenCode 调用网页 Gemini 做评审** | ✅ 已支持 | 在 `opencode.json` 配置 `gemini_web_bridge` MCP 即可。 |
+| **由 Dot / 本机节点隔离执行 OpenCode CLI 并落盘对账** | ✅ 已支持 | 通过 `local-task-node`（`task add --cmd "opencode run ..."` + `task run` / `task serve` + `task watch`）实现开工/完工记录、防双跑与崩溃对账。 |
+| **Hub 摘要员借用 OpenCode API 配置** | ✅ 已支持 | `agent-collab` 可选摘要功能会读取 `opencode.json` 中的 OpenAI 兼容 provider。 |
+| **OpenCode 直接作为 Hub 群聊房间发言节点** | ⏳ 暂未内置 | `agent-collab/hub/adapters.py` 目前内置了 `Codex CLI` 与 `Antigravity (agy) CLI`，尚未内置 `OpenCodeAdapter`。 |
+
+---
+
+## 安全与许可证
+
+- 本项目所有本地 HTTP / WebSocket 服务均设计为**仅限本机回环地址（`127.0.0.1`）使用**，请勿直接暴露到公网。
+- 本仓库采用 [MIT License](LICENSE)。

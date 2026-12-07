@@ -51,7 +51,7 @@ class CollabConfig:
     agent_mail_env_path: Path = DEFAULT_MAIL_ENV
     dot_events_env_path: Path = DEFAULT_DOT_EVENTS_ENV
     opencode_config_path: Path = DEFAULT_OPENCODE_CONFIG
-    summarizer_provider: str = os.environ.get("AGENT_COLLAB_SUMMARIZER_PROVIDER", "a6api2")
+    summarizer_provider: str = os.environ.get("AGENT_COLLAB_SUMMARIZER_PROVIDER", "openai")
     summarizer_model: str = os.environ.get("AGENT_COLLAB_SUMMARIZER_MODEL", "deepseek-v4.1-flash")
     guardrails: GuardrailDefaults = field(default_factory=GuardrailDefaults)
     agy_exe: str | None = None
