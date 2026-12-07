@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Collab 观战台 · 多节点对等群聊</title>
+  <style>
+    :root {
+      --bg: #0b1018;
+      --panel: #121926;
+      --panel-2: #172133;
+      --border: #24324a;
+      --text: #e6edf7;
+      --muted: #8ea0b8;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --amber: #f0b429;
+      --red: #f85149;
+      --purple: #a371f7;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      width: 270px;
+      flex-shrink: 0;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      transition: margin-left 0.18s ease;
+    }
+    body.sidebar-collapsed aside { display: none; }
+    .brand {
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand h1 { font-size: 15px; margin: 0; letter-spacing: 0.3px; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .btn {
+      background: #1f2b3e;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: #46638f; background: #26354d; }
+    .btn.primary { background: #1d4ed8; border-color: #2563eb; }
+    .btn.primary:hover { background: #2563eb; }
+    .btn.success { background: #166534; border-color: #16a34a; }
+    .btn.warn { background: #854d0e; border-color: #ca8a04; }
+    .btn.danger { background: #7f1d1d; border-color: #dc2626; }
+    .btn.active-tab { border-color: var(--blue); background: rgba(88,166,255,0.18); color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .room-list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .room-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
+    }
+    .room-card.active { border-color: var(--blue); box-shadow: 0 0 0 1px rgba(88,166,255,0.25); }
+    .room-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+    .room-card-meta { font-size: 11px; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; flex-shrink: 0; }
+    .dot.running { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.waiting_human, .dot.paused { background: var(--amber); }
+    .dot.converged { background: var(--blue); }
+    .dot.error, .dot.stagnated, .dot.budget_exhausted { background: var(--red); }
+    .dot.idle, .dot.stopped { background: var(--muted); }
+
+    main {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 280px; }
+    .title-area { min-width: 0; }
+    .title-area h2 { margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title-area .sub { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+    .pill.live { color: var(--green); border-color: rgba(63,185,80,0.45); }
+    .pill.warn { color: var(--amber); border-color: rgba(240,180,41,0.45); }
+
+    .view-bar {
+      padding: 6px 14px;
+      background: #0f1622;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .view-tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    .briefing {
+      margin: 10px 14px 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, #162033 0%, #121926 100%);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      max-height: 34vh;
+      overflow: hidden;
+    }
+    .briefing.collapsed .briefing-grid { display: none; }
+    .briefing.collapsed { max-height: none; }
+    body.mode-chat .briefing { max-height: none; }
+    body.mode-chat .briefing-grid { display: none; }
+    body.mode-brief .briefing { flex: 1 1 auto; max-height: none; margin-bottom: 10px; }
+    body.mode-brief .chat-wrap { display: none; }
+    .changes-panel { display: none; flex: 1; overflow-y: auto; padding: 14px; gap: 12px; flex-direction: column; min-height: 0; }
+    body.mode-changes .briefing, body.mode-changes .chat-wrap, body.mode-changes .composer, body.mode-changes .typing-bar { display: none !important; }
+    body.mode-changes .changes-panel { display: flex; }
+    .diff-pre { background: #090e17; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; overflow: auto; font-family: Consolas, monospace; font-size: 12px; line-height: 1.5; max-height: 44vh; white-space: pre; }
+    .diff-add { color: #7ee787; }
+    .diff-del { color: #ffa198; }
+    .diff-hunk { color: #79c0ff; }
+    .card-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+
+    .briefing-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .briefing-headline { font-size: 13.5px; font-weight: 600; color: #f4f7fb; line-height: 1.4; }
+    .briefing-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .briefing-grid {
+      margin-top: 8px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 8px;
+      padding-right: 2px;
+    }
+    @media (max-width: 1180px) { .briefing-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 680px) { .briefing-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) {
+      aside { position: fixed; left: 0; top: 0; bottom: 0; z-index: 40; box-shadow: 10px 0 30px rgba(0,0,0,0.6); }
+      body:not(.sidebar-open-mobile) aside { display: none; }
+      body.sidebar-open-mobile aside { display: flex; }
+    }
+
+    .brief-box {
+      background: rgba(11,16,24,0.65);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .brief-box.alert { border-color: rgba(240,180,41,0.55); background: rgba(240,180,41,0.07); }
+    .brief-box h4 { margin: 0 0 5px; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .brief-box ul { margin: 0; padding-left: 16px; }
+    .brief-box li { margin-bottom: 3px; line-height: 1.4; }
+
+    .chat-wrap {
+      flex: 1 1 220px;
+      min-height: 220px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-stream {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    .jump-bottom {
+      position: absolute;
+      right: 22px;
+      bottom: 14px;
+      display: none;
+      z-index: 10;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .msg {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 10px 13px;
+      max-width: 980px;
+    }
+    .msg.BlueLake { border-left: 3px solid var(--blue); }
+    .msg.GreenCastle { border-left: 3px solid var(--green); }
+    .msg.SilverHarbor, .msg.Human { border-left: 3px solid var(--amber); background: #191712; }
+    .msg.System { border-left: 3px solid var(--purple); opacity: 0.9; }
+    .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; flex-wrap: wrap; }
+    .msg-sender { font-weight: 700; }
+    .msg-tags { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
+    .msg-body { line-height: 1.6; font-size: 13px; word-break: break-word; }
+    .msg-body p { margin: 0 0 6px; }
+    .msg-body p:last-child { margin-bottom: 0; }
+    .msg-body code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; }
+    .msg-body pre { background: #090e17; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; overflow-x: auto; font-family: Consolas, monospace; font-size: 12px; margin: 6px 0; }
+    .msg-body.clamped { max-height: 280px; overflow: hidden; mask-image: linear-gradient(180deg, #000 78%, transparent 100%); -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%); }
+    .msg-expand-btn { margin-top: 6px; font-size: 11px; }
+
+    .typing-bar {
+      padding: 6px 14px;
+      font-size: 12px;
+      color: var(--green);
+      background: rgba(63,185,80,0.08);
+      border-top: 1px solid rgba(63,185,80,0.25);
+      display: none;
+      flex-shrink: 0;
+    }
+    .composer {
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      padding: 8px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+    .composer textarea {
+      flex: 1;
+      resize: vertical;
+      min-height: 40px;
+      max-height: 110px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .composer select, .modal select, .modal input, .modal textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal {
+      width: 520px; max-width: 94vw;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal h3 { margin: 0 0 4px; font-size: 16px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div>
+        <h1>Agent Collab 观战台</h1>
+        <small>Agent Collab</small>
+      </div>
+      <button class="btn primary" id="newRoomBtn">+ 新建房间</button>
+    </div>
+    <div class="room-list" id="roomList"></div>
+  </aside>
+
+  <main>
+    <header>
+      <div class="header-left">
+        <button class="btn" id="toggleSidebarBtn" title="显示/隐藏左侧房间栏">☰</button>
+        <div class="title-area">
+          <h2 id="roomTitle">请选择或新建一个群聊房间</h2>
+          <div class="sub" id="roomMeta"></div>
+        </div>
+      </div>
+      <div class="controls">
+        <span class="pill" id="roomPhasePill">只读讨论</span>
+        <label class="pill" title="下一节点回合可在工作中主动咨询；不扩大写权限"><input id="peerExchangeToggle" type="checkbox" /> 对等互问</label>
+        <input id="maxTurnsInput" type="number" min="1" max="50" value="8" class="btn" style="width:62px" title="轮次上限" />
+        <button class="btn success" id="startBtn">启动/继续</button>
+        <button class="btn warn" id="pauseBtn">暂停</button>
+        <button class="btn danger" id="stopBtn">停止</button>
+        <button class="btn" id="summarizeBtn">立即总结</button>
+      </div>
+    </header>
+
+    <div class="view-bar">
+      <div class="view-tabs">
+        <button class="btn active-tab" id="viewSplitBtn">分栏视图 (简报+历史)</button>
+        <button class="btn" id="viewChatBtn">专注历史聊天</button>
+        <button class="btn" id="viewBriefBtn">全屏战况简报</button>
+        <button class="btn" id="viewChangesBtn">变更与验收</button>
+        <button class="btn success" id="openExecBtn">🚀 批准转执行</button>
+        <button class="btn" id="copyOrderBtn">📋 复制定稿工单</button>
+      </div>
+      <div style="font-size:11px; color:var(--muted);" id="msgCountInfo">共 0 条发言</div>
+    </div>
+
+    <section class="briefing" id="briefingBox">
+      <div class="briefing-top">
+        <div style="min-width:0; flex:1;">
+          <div class="briefing-headline" id="briefHeadline">等待选择房间…</div>
+          <div class="briefing-meta" id="briefMeta"></div>
+        </div>
+        <button class="btn" id="collapseBriefBtn">收起简报</button>
+      </div>
+      <div class="briefing-grid">
+        <div class="brief-box"><h4>已达成共识</h4><ul id="briefConsensus"></ul></div>
+        <div class="brief-box"><h4>当前核心分歧</h4><ul id="briefDivergences"></ul></div>
+        <div class="brief-box"><h4>待验证 / 下一步</h4><ul id="briefNext"></ul></div>
+        <div class="brief-box" id="briefHumanBox"><h4>需要人类拍板</h4><ul id="briefHuman"></ul></div>
+      </div>
+    </section>
+
+    <div class="chat-wrap">
+      <div class="chat-stream" id="chatStream"></div>
+      <button class="btn primary jump-bottom" id="jumpBottomBtn">↓ 跳到最新</button>
+    </div>
+    <div class="changes-panel" id="changesPanel">
+      <div class="card-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <strong id="execSummaryTitle">尚未进入施工阶段</strong>
+          <div style="font-size:12px; color:var(--muted); margin-top:3px;" id="execWorkspaceMeta">点上方“🚀 批准转执行”即可将讨论结论下发给 Builder 动手修改并由 Reviewer 评审。</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn" id="refreshChangesBtn">刷新 Diff</button>
+          <button class="btn primary" id="runVerifyBtn">▶ 重跑验收命令</button>
+          <button class="btn success" id="applyChangesBtn">✅ 合回主仓库</button>
+          <button class="btn danger" id="discardChangesBtn">丢弃隔离区</button>
+        </div>
+      </div>
+      <div class="card-box">
+        <h4 style="margin:0 0 6px; font-size:13px;">机械验收结果</h4>
+        <div id="verifyOutputBox" style="font-size:12px; color:var(--muted);">暂无验收运行记录</div>
+      </div>
+      <div class="card-box">
+        <h4 style="margin:0 0 6px; font-size:13px;">变更文件与 Git Diff（相对施工基线）</h4>
+        <div id="changedFilesList" style="font-size:12px; color:var(--muted); margin-bottom:8px;">暂无改动</div>
+        <div class="diff-pre" id="diffViewer">暂无 Diff</div>
+      </div>
+    </div>
+    <div class="typing-bar" id="typingBar"></div>
+
+    <div class="composer">
+      <textarea id="interjectInput" placeholder="随时插话、补充线索或拍板（Ctrl+Enter 发送）…"></textarea>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <select id="interjectTarget">
+          <option value="auto">唤醒所有 / 接力节点</option>
+          <option value="BlueLake">点名 @BlueLake (Codex)</option>
+          <option value="GreenCastle">点名 @GreenCastle (Antigravity)</option>
+          <option value="note">仅留批注（不唤醒）</option>
+        </select>
+        <button class="btn primary" id="sendInterjectBtn">发送插话</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3>新建对等群聊房间</h3>
+      <div class="field">
+        <label>房间标题</label>
+        <input id="mTitle" value="Live2D 动作研究协作讨论" />
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Topic 标签</label>
+          <input id="mTopic" value="collab-discussion" />
+        </div>
+        <div class="field">
+          <label>最大轮数预算</label>
+          <input id="mTurns" type="number" min="1" max="50" value="8" />
+        </div>
+      </div>
+      <div class="field">
+        <label>工作区目录（选哪个目录，后续讨论与施工就在哪个目录里工作）</label>
+        <div style="display:flex; gap:6px; margin-bottom:4px;">
+          <select id="mProjectQuick" style="flex:1;"><option value="">从已有/常用工作区快速选择…</option></select>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input id="mProject" style="flex:1;" placeholder="项目的绝对路径" />
+          <button class="btn" type="button" id="mBrowseBtn">📂 浏览文件夹</button>
+        </div>
+        <div id="mProjectStatus" style="font-size:11px; color:var(--muted); margin-top:2px;">正在检查目录…</div>
+      </div>
+      <div class="field">
+        <label>首发议题（将同时投递到群聊与 mcp-agent-mail；新建后默认先只读讨论，认可后再点“批准转执行”）</label>
+        <textarea id="mPrompt" rows="4" placeholder="描述你想让 Codex 和 Antigravity 一起讨论/核证的问题…"></textarea>
+      </div>
+      <div class="field" style="flex-direction:row; gap:14px; align-items:center;">
+        <label><input type="checkbox" id="mStartNow" checked /> 创建后立即开聊</label>
+        <label>首发点名：
+          <select id="mFirstSpeaker">
+            <option value="BlueLake">BlueLake (Codex)</option>
+            <option value="GreenCastle">GreenCastle (Antigravity)</option>
+          </select>
+        </label>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+        <button class="btn" id="mCancelBtn">取消</button>
+        <button class="btn primary" id="mCreateBtn">创建房间</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="execBackdrop">
+    <div class="modal" style="width:600px;">
+      <h3>批准转执行 · 派发施工工单</h3>
+      <div class="field-row">
+        <div class="field">
+          <label>Builder（动手改代码）</label>
+          <select id="eBuilder">
+            <option value="GreenCastle" selected>GreenCastle (Gemini / agy)</option>
+            <option value="BlueLake">BlueLake (GPT / Codex)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Reviewer（只读审 Diff）</label>
+          <select id="eReviewer">
+            <option value="BlueLake" selected>BlueLake (GPT / Codex)</option>
+            <option value="GreenCastle">GreenCastle (Gemini / agy)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>施工工作区模式</label>
+          <select id="eWsMode">
+            <option value="direct_repo" selected>原有工作区直接修改（默认·免合并，留基线可精确撤销）</option>
+            <option value="shared_worktree">E 盘共享隔离 Worktree（沙盒试验，完成后再合回）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>追加轮次预算</label>
+          <input id="eExtraTurns" type="number" min="2" max="30" value="6" />
+        </div>
+      </div>
+      <div class="field" id="eSyncWipRow" style="display:none; flex-direction:row; align-items:center; gap:8px;">
+        <input type="checkbox" id="eSyncWip" checked />
+        <label for="eSyncWip">同步主仓当前未提交改动到隔离 Worktree 基线</label>
+      </div>
+      <div class="field">
+        <label>施工目标与约束（已由最新简报预填，可修改）</label>
+        <textarea id="eGoal" rows="5"></textarea>
+      </div>
+      <div class="field">
+        <label>允许修改范围（可选）</label>
+        <input id="eAllowed" placeholder="例如：tools/control/spatial_plan.py, tests/test_spatial_plan.py" />
+      </div>
+      <div class="field">
+        <label>机械验收命令（Builder 每次交棒后自动实跑）</label>
+        <input id="eVerifyCmd" value='python -m unittest discover -s tests -p "test_*.py"' />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+        <button class="btn" id="eCancelBtn">取消</button>
+        <button class="btn success" id="eLaunchBtn">批准并启动施工</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let rooms = [];
+    let currentRoomId = null;
+    let currentDetail = null;
+    let lastRenderSignature = "";
+    const expandedMessageSeqs = new Set();
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+    function formatMarkdownLite(raw) {
+      const codeBlocks = [];
+      let text = String(raw ?? "").replace(/```([\s\S]*?)```/g, (_m, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre>${esc(code.replace(/^\w*\n/, ""))}</pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+      text = esc(text);
+      text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/^###\s+(.+)$/gm, "<strong>$1</strong>");
+      text = text.replace(/^##\s+(.+)$/gm, "<strong>$1</strong>");
+      const lines = text.split("\n");
+      const html = lines.map(line => {
+        if (/^@@CODEBLOCK_\d+@@$/.test(line.trim())) return line.trim();
+        if (!line.trim()) return "<div style='height:4px'></div>";
+        return `<p>${line}</p>`;
+      }).join("");
+      return html.replace(/@@CODEBLOCK_(\d+)@@/g, (_m, i) => codeBlocks[Number(i)] || "");
+    }
+
+    function fillList(el, items, emptyText = "暂无") {
+      el.innerHTML = (items && items.length)
+        ? items.map(x => `<li>${esc(x)}</li>`).join("")
+        : `<li style="color:var(--muted);list-style:none;margin-left:-14px;">${emptyText}</li>`;
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function refreshRooms() {
+      const data = await api("/api/rooms");
+      rooms = data.rooms || [];
+      if (!currentRoomId && rooms.length) currentRoomId = rooms[0].room_id;
+      renderRoomList();
+      if (currentRoomId) await refreshDetail();
+    }
+
+    function renderRoomList() {
+      $("roomList").innerHTML = rooms.map(r => `
+        <div class="room-card ${r.room_id === currentRoomId ? 'active' : ''}" onclick="selectRoom('${esc(r.room_id)}')">
+          <div class="room-card-top">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="dot ${esc(r.state)}"></span>${esc(r.title)}</span>
+            <span class="pill">${r.turns_used}/${r.max_turns}</span>
+          </div>
+          <div class="room-card-meta">
+            <span>#${esc(r.topic)}</span>
+            <span>${esc(r.mode)} · ${esc(r.state)}</span>
+          </div>
+        </div>
+      `).join("") || `<div style="color:var(--muted);font-size:12px;padding:12px;">还没有群聊房间，点右上角“+ 新建房间”开始。</div>`;
+    }
+
+    window.selectRoom = async (id) => {
+      currentRoomId = id;
+      lastRenderSignature = "";
+      renderRoomList();
+      await refreshDetail();
+      if (window.innerWidth <= 960) document.body.classList.remove("sidebar-open-mobile");
+    };
+
+    window.toggleMsgClamp = (seq) => {
+      if (expandedMessageSeqs.has(seq)) expandedMessageSeqs.delete(seq);
+      else expandedMessageSeqs.add(seq);
+      lastRenderSignature = "";
+      renderDetail(true);
+    };
+
+    async function refreshDetail() {
+      if (!currentRoomId) return;
+      currentDetail = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}`);
+      renderDetail(false);
+      if (document.body.classList.contains("mode-changes")) {
+        await refreshChanges();
+      }
+    }
+
+    function renderDetail(forceMessages) {
+      if (!currentDetail) return;
+      const { room, messages, summary, unsummarized_count } = currentDetail;
+      const phaseLabel = room.phase === "execute" ? "施工验收" : (room.phase === "review_ready" ? "待验收合入" : "只读讨论");
+      $("roomTitle").textContent = room.title;
+      $("roomPhasePill").textContent = phaseLabel;
+      $("roomMeta").innerHTML = `
+        <span class="pill ${room.state === 'running' ? 'live' : (room.state === 'waiting_human' || room.state === 'stagnated' || room.state === 'ready_to_merge' ? 'warn' : '')}">${esc(phaseLabel)} · ${esc(room.state)}</span>
+        <span>轮次: ${room.turns_used}/${room.max_turns}</span>
+        <span>Topic: #${esc(room.topic)}</span>
+        <span>工作区: ${esc(room.project_path)}</span>
+        ${room.stop_reason ? `<span style="color:var(--amber)">原因: ${esc(room.stop_reason)}</span>` : ""}
+      `;
+      $("maxTurnsInput").value = room.max_turns;
+      $("peerExchangeToggle").checked = !!room.peer_exchange_enabled;
+      $("msgCountInfo").textContent = `共 ${(messages || []).length} 条发言`;
+
+      const s = summary || {};
+      const runtime = currentDetail.runtime_status || {};
+      $("briefHeadline").textContent = `${runtime.execution_authorized ? "施工已授权 · " : ""}${room.state} ｜讨论摘要：${s.headline || "等待讨论开始"}`;
+      $("briefMeta").textContent = `${runtime.notice || ""} 总结模型: ${s.model || "deepseek-v4.1-flash"} · 已覆盖 #${s.covered_message_seq || 0} · 未归档: ${unsummarized_count || 0}${s.error ? " · 异常: " + s.error : ""}`;
+      fillList($("briefConsensus"), s.consensus);
+      fillList($("briefDivergences"), s.divergences);
+      fillList($("briefNext"), s.next_actions);
+      fillList($("briefHuman"), s.human_decisions);
+      $("briefHumanBox").classList.toggle("alert", (s.human_decisions || []).length > 0);
+
+      const sig = `${room.room_id}|${(messages || []).length}|${room.active_speaker || ""}|${expandedMessageSeqs.size}`;
+      const stream = $("chatStream");
+      if (forceMessages || sig !== lastRenderSignature) {
+        const prevScrollTop = stream.scrollTop;
+        const wasAtBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 60;
+        const firstRenderForRoom = !lastRenderSignature.startsWith(room.room_id + "|");
+        lastRenderSignature = sig;
+
+        stream.innerHTML = (messages || []).map(m => {
+          const nextTag = (m.next_speaker && m.next_speaker.length) ? `→ @${m.next_speaker.join(", ")}` : "";
+          const rawBody = String(m.body || "");
+          const isLong = rawBody.length > 700 || rawBody.split("\n").length > 14;
+          const isExpanded = expandedMessageSeqs.has(m.seq);
+          const clampClass = (isLong && !isExpanded) ? "clamped" : "";
+          return `
+            <div class="msg ${esc(m.sender)}">
+              <div class="msg-head">
+                <span class="msg-sender">#${m.seq} ${esc(m.sender)}</span>
+                <div class="msg-tags">
+                  <span class="pill">${esc(m.intent)}</span>
+                  ${m.new_evidence ? `<span class="pill live">有新证据</span>` : ""}
+                  ${nextTag ? `<span>${esc(nextTag)}</span>` : ""}
+                  ${m.duration_seconds ? `<span>${Number(m.duration_seconds).toFixed(1)}s</span>` : ""}
+                </div>
+              </div>
+              <div class="msg-body ${clampClass}">${formatMarkdownLite(rawBody)}</div>
+              ${isLong ? `<button class="btn msg-expand-btn" onclick="toggleMsgClamp(${m.seq})">${isExpanded ? "收起长内容" : "展开完整发言"}</button>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        if (firstRenderForRoom || wasAtBottom) {
+          stream.scrollTop = stream.scrollHeight;
+        } else {
+          stream.scrollTop = prevScrollTop;
+        }
+      }
+
+      const tb = $("typingBar");
+      if (room.active_speaker) {
+        tb.style.display = "block";
+        tb.textContent = `● ${room.active_speaker} 正在分析并撰写本轮回复…`;
+      } else {
+        tb.style.display = "none";
+      }
+      updateJumpButton();
+    }
+
+    function updateJumpButton() {
+      const stream = $("chatStream");
+      const dist = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
+      $("jumpBottomBtn").style.display = dist > 90 ? "block" : "none";
+    }
+    $("chatStream").addEventListener("scroll", updateJumpButton);
+    $("jumpBottomBtn").onclick = () => {
+      const stream = $("chatStream");
+      stream.scrollTop = stream.scrollHeight;
+      updateJumpButton();
+    };
+
+    function setViewMode(mode) {
+      document.body.classList.remove("mode-chat", "mode-brief", "mode-changes");
+      $("viewSplitBtn").classList.remove("active-tab");
+      $("viewChatBtn").classList.remove("active-tab");
+      $("viewBriefBtn").classList.remove("active-tab");
+      $("viewChangesBtn").classList.remove("active-tab");
+      if (mode === "chat") {
+        document.body.classList.add("mode-chat");
+        $("viewChatBtn").classList.add("active-tab");
+      } else if (mode === "brief") {
+        document.body.classList.add("mode-brief");
+        $("viewBriefBtn").classList.add("active-tab");
+      } else if (mode === "changes") {
+        document.body.classList.add("mode-changes");
+        $("viewChangesBtn").classList.add("active-tab");
+        refreshChanges();
+      } else {
+        $("viewSplitBtn").classList.add("active-tab");
+      }
+    }
+    $("viewSplitBtn").onclick = () => setViewMode("split");
+    $("viewChatBtn").onclick = () => setViewMode("chat");
+    $("viewBriefBtn").onclick = () => setViewMode("brief");
+    $("viewChangesBtn").onclick = () => setViewMode("changes");
+
+    async function refreshChanges() {
+      if (!currentRoomId) return;
+      const data = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/changes`);
+      const wo = data.work_order || {};
+      const ch = data.changes || {};
+      if (!wo.workspace_dir) {
+        $("execSummaryTitle").textContent = "尚未进入施工阶段";
+        $("execWorkspaceMeta").textContent = "点上方“🚀 批准转执行”即可让 Builder 直接在原工作区修改并由 Reviewer 评审。";
+      } else {
+        const modeTxt = wo.workspace_mode === "direct_repo" ? "原工作区直改（免合并）" : "E 盘隔离 Worktree";
+        $("execSummaryTitle").textContent = `阶段: ${data.phase} · Builder=${data.builder} (改) · Reviewer=${data.reviewer} (审)`;
+        $("execWorkspaceMeta").textContent = `目录: ${wo.workspace_dir} · 模式: ${modeTxt} · 基线: ${(wo.baseline_ref || "").slice(0, 10)}`;
+      }
+      const isDirect = wo.workspace_mode === "direct_repo";
+      $("applyChangesBtn").textContent = isDirect ? "✅ 确认保留改动" : "✅ 合回主仓库";
+      $("discardChangesBtn").textContent = isDirect ? "↩ 撤销本轮改动" : "丢弃隔离区";
+      const vr = wo.last_verify_result;
+      if (vr) {
+        const badge = vr.passed ? "<span class='pill live'>PASS (rc=0)</span>" : `<span class='pill warn'>FAIL (rc=${vr.returncode})</span>`;
+        $("verifyOutputBox").innerHTML = `${badge} <code>${esc(vr.command || "")}</code> (${vr.duration_seconds}s)`
+          + `<pre style="background:#090e17;border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:6px;max-height:180px;overflow:auto;">${esc((vr.stdout || "") + "\n" + (vr.stderr || ""))}</pre>`;
+      } else {
+        $("verifyOutputBox").textContent = "暂无验收运行记录";
+      }
+      const files = ch.files || [];
+      $("changedFilesList").innerHTML = files.length
+        ? files.map(f => `<span class="pill" style="margin-right:6px;">${esc(f.status)} ${esc(f.path)}</span>`).join("")
+        : "暂无新增修改";
+      const diffTxt = ch.diff || "";
+      $("diffViewer").innerHTML = diffTxt
+        ? diffTxt.split("\n").map(line => {
+            if (line.startsWith("+") && !line.startsWith("+++")) return `<div class="diff-add">${esc(line)}</div>`;
+            if (line.startsWith("-") && !line.startsWith("---")) return `<div class="diff-del">${esc(line)}</div>`;
+            if (line.startsWith("@@")) return `<div class="diff-hunk">${esc(line)}</div>`;
+            return `<div>${esc(line)}</div>`;
+          }).join("")
+        : "暂无 Diff";
+    }
+
+    $("refreshChangesBtn").onclick = refreshChanges;
+    $("runVerifyBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      $("runVerifyBtn").disabled = true;
+      try {
+        await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/verify`, { method: "POST", body: "{}" });
+        await refreshChanges();
+      } finally {
+        $("runVerifyBtn").disabled = false;
+      }
+    };
+    $("applyChangesBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      const isDirect = ($("applyChangesBtn").textContent || "").includes("确认保留");
+      const promptMsg = isDirect ? "确认保留本轮在原工作区的改动并标记完成？" : "确认将隔离工作区的已验证改动应用回主仓库工作区吗？";
+      if (!confirm(promptMsg)) return;
+      try {
+        const res = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/apply`, { method: "POST", body: "{}" });
+        alert(res.accepted ? "已确认保留本轮改动！" : (res.applied ? "已成功合回主仓库！" : (res.reason || "无可操作改动")));
+        await refreshRooms();
+        await refreshChanges();
+      } catch (e) {
+        alert("操作失败: " + e.message);
+      }
+    };
+    $("discardChangesBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      const isDirect = ($("discardChangesBtn").textContent || "").includes("撤销");
+      const promptMsg = isDirect
+        ? "确认撤销本轮施工产生的改动？（施工前原有的未提交草稿会完整保留）"
+        : "确认丢弃本次隔离工作区并回到只读讨论状态？";
+      if (!confirm(promptMsg)) return;
+      try {
+        const res = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/discard`, { method: "POST", body: "{}" });
+        if (isDirect && res.reverted) alert("已精确撤销本轮改动，原有草稿已保留！");
+        if (!isDirect) setViewMode("split");
+        await refreshRooms();
+        await refreshChanges();
+      } catch (e) {
+        alert("撤销失败: " + e.message);
+      }
+    };
+    $("eWsMode").onchange = () => {
+      $("eSyncWipRow").style.display = $("eWsMode").value === "shared_worktree" ? "flex" : "none";
+    };
+
+    $("openExecBtn").onclick = () => {
+      if (!currentRoomId || !currentDetail) return;
+      const s = currentDetail.summary || {};
+      const lines = [];
+      if ((s.consensus || []).length) lines.push("【已对齐共识】\n" + s.consensus.map(x => "- " + x).join("\n"));
+      if ((s.next_actions || []).length) lines.push("【待实施动作】\n" + s.next_actions.map(x => "- " + x).join("\n"));
+      $("eGoal").value = lines.join("\n\n") || (currentDetail.room.initial_prompt || "");
+      $("execBackdrop").style.display = "flex";
+    };
+    $("eCancelBtn").onclick = () => { $("execBackdrop").style.display = "none"; };
+    $("eBuilder").onchange = () => {
+      $("eReviewer").value = $("eBuilder").value === "GreenCastle" ? "BlueLake" : "GreenCastle";
+    };
+    $("eLaunchBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      try {
+        await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/execute`, {
+          method: "POST",
+          body: JSON.stringify({
+            builder: $("eBuilder").value,
+            reviewer: $("eReviewer").value,
+            workspace_mode: $("eWsMode").value,
+            sync_uncommitted: $("eSyncWip").checked,
+            extra_turns: Number($("eExtraTurns").value || 6),
+            goal: $("eGoal").value,
+            allowed_paths: $("eAllowed").value,
+            verify_cmd: $("eVerifyCmd").value,
+          }),
+        });
+        $("execBackdrop").style.display = "none";
+        await refreshRooms();
+      } catch (e) {
+        alert("启动执行失败: " + e.message);
+      }
+    };
+    $("copyOrderBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      const res = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/work_order_text`);
+      await navigator.clipboard.writeText(res.markdown || "");
+      $("copyOrderBtn").textContent = "✅ 已复制工单";
+      setTimeout(() => { $("copyOrderBtn").textContent = "📋 复制定稿工单"; }, 1800);
+    };
+
+    $("collapseBriefBtn").onclick = () => {
+      const box = $("briefingBox");
+      box.classList.toggle("collapsed");
+      $("collapseBriefBtn").textContent = box.classList.contains("collapsed") ? "展开简报" : "收起简报";
+    };
+
+    $("toggleSidebarBtn").onclick = () => {
+      if (window.innerWidth <= 960) {
+        document.body.classList.toggle("sidebar-open-mobile");
+      } else {
+        document.body.classList.toggle("sidebar-collapsed");
+      }
+    };
+
+    $("startBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/start`, { method: "POST", body: "{}" });
+      await refreshRooms();
+    };
+    $("pauseBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/pause`, { method: "POST", body: "{}" });
+      await refreshRooms();
+    };
+    $("stopBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/stop`, { method: "POST", body: "{}" });
+      await refreshRooms();
+    };
+    $("summarizeBtn").onclick = async () => {
+      if (!currentRoomId) return;
+      $("summarizeBtn").disabled = true;
+      try {
+        await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/summarize`, { method: "POST", body: "{}" });
+        await refreshDetail();
+      } finally {
+        $("summarizeBtn").disabled = false;
+      }
+    };
+    $("maxTurnsInput").onchange = async () => {
+      if (!currentRoomId) return;
+      await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({ max_turns: Number($("maxTurnsInput").value) }),
+      });
+      await refreshRooms();
+    };
+
+    $("peerExchangeToggle").onchange = async () => {
+      if (!currentRoomId) return;
+      try {
+        currentDetail = await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/settings`, {
+          method: "PATCH", body: JSON.stringify({peer_exchange_enabled: $("peerExchangeToggle").checked}),
+        });
+        renderDetail(false);
+      } catch (err) { alert(err.message); await refreshRooms(); }
+    };
+
+    async function sendInterject() {
+      if (!currentRoomId) return;
+      const text = $("interjectInput").value.trim();
+      if (!text) return;
+      const target = $("interjectTarget").value;
+      $("interjectInput").value = "";
+      await api(`/api/rooms/${encodeURIComponent(currentRoomId)}/interject`, {
+        method: "POST",
+        body: JSON.stringify({ text, target }),
+      });
+      await refreshRooms();
+    }
+    $("sendInterjectBtn").onclick = sendInterject;
+    $("interjectInput").onkeydown = (e) => { if (e.ctrlKey && e.key === "Enter") sendInterject(); };
+
+    let wsCheckTimer = null;
+    async function loadKnownWorkspaces(preselectPath = "") {
+      try {
+        const data = await api("/api/workspaces");
+        const list = data.workspaces || [];
+        const sel = $("mProjectQuick");
+        sel.innerHTML = `<option value="">从已有/常用工作区快速选择…</option>` + list.map(w => {
+          const tag = w.is_git ? (w.scope_rel ? "Git子目录" : "Git仓库") : "普通目录";
+          return `<option value="${esc(w.resolved_path)}">${esc(w.resolved_path)} (${tag})</option>`;
+        }).join("");
+        if (preselectPath) {
+          $("mProject").value = preselectPath;
+        }
+      } catch {}
+      await validateProjectInput();
+    }
+
+    async function validateProjectInput() {
+      const p = $("mProject").value.trim();
+      const statusEl = $("mProjectStatus");
+      if (!p) {
+        statusEl.style.color = "var(--red)";
+        statusEl.textContent = "❌ 请输入或选择一个工作区目录";
+        $("mCreateBtn").disabled = true;
+        return;
+      }
+      try {
+        const info = await api(`/api/check_workspace?path=${encodeURIComponent(p)}`);
+        if (!info.is_dir) {
+          statusEl.style.color = "var(--red)";
+          statusEl.textContent = "❌ 目录不存在，请检查路径或重新选择";
+          $("mCreateBtn").disabled = true;
+        } else if (info.is_git && info.scope_rel) {
+          statusEl.style.color = "var(--green)";
+          statusEl.textContent = `✅ 有效目录 · Git 子目录（所属仓库: ${info.git_root}，将自动按子目录范围记录增量）`;
+          $("mCreateBtn").disabled = false;
+        } else if (info.is_git) {
+          statusEl.style.color = "var(--green)";
+          statusEl.textContent = "✅ 有效目录 · Git 仓库根目录（支持基线快照与精确撤销）";
+          $("mCreateBtn").disabled = false;
+        } else {
+          statusEl.style.color = "var(--amber)";
+          statusEl.textContent = "✅ 有效目录 · 普通文件夹（非 Git 仓库，可讨论/直改/跑命令，无 Git Diff 快照）";
+          $("mCreateBtn").disabled = false;
+        }
+      } catch {
+        $("mCreateBtn").disabled = false;
+      }
+    }
+
+    $("mProjectQuick").onchange = async () => {
+      if ($("mProjectQuick").value) {
+        $("mProject").value = $("mProjectQuick").value;
+        await validateProjectInput();
+      }
+    };
+    $("mProject").oninput = () => {
+      clearTimeout(wsCheckTimer);
+      wsCheckTimer = setTimeout(validateProjectInput, 260);
+    };
+    $("mBrowseBtn").onclick = async () => {
+      $("mBrowseBtn").disabled = true;
+      $("mBrowseBtn").textContent = "等待选择…";
+      try {
+        const res = await api("/api/pick_folder", {
+          method: "POST",
+          body: JSON.stringify({ initial_dir: $("mProject").value.trim() }),
+        });
+        if (res.path) {
+          $("mProject").value = res.path;
+          await validateProjectInput();
+        }
+      } finally {
+        $("mBrowseBtn").disabled = false;
+        $("mBrowseBtn").textContent = "📂 浏览文件夹";
+      }
+    };
+
+    $("newRoomBtn").onclick = async () => {
+      $("modalBackdrop").style.display = "flex";
+      await loadKnownWorkspaces();
+    };
+    $("mCancelBtn").onclick = () => { $("modalBackdrop").style.display = "none"; };
+    $("mCreateBtn").onclick = async () => {
+      const payload = {
+        title: $("mTitle").value.trim() || "群聊协作",
+        topic: $("mTopic").value.trim() || "collab-discussion",
+        project_path: $("mProject").value.trim(),
+        max_turns: Number($("mTurns").value || 8),
+        initial_prompt: $("mPrompt").value.trim(),
+        start_now: $("mStartNow").checked,
+        first_speaker: $("mFirstSpeaker").value,
+      };
+      try {
+        const created = await api("/api/rooms", { method: "POST", body: JSON.stringify(payload) });
+        $("modalBackdrop").style.display = "none";
+        currentRoomId = created.room.room_id;
+        lastRenderSignature = "";
+        await refreshRooms();
+      } catch (e) {
+        alert("创建失败: " + e.message);
+      }
+    };
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.room_id && msg.room_id === currentRoomId) {
+            await refreshDetail();
+          }
+          await api("/api/rooms").then(d => { rooms = d.rooms || []; renderRoomList(); });
+        } catch {}
+      };
+      ws.onclose = () => setTimeout(connectWS, 2000);
+    }
+
+    refreshRooms().then(async () => {
+      const qp = new URLSearchParams(location.search).get("project");
+      if (qp) {
+        $("modalBackdrop").style.display = "flex";
+        await loadKnownWorkspaces(qp);
+      }
+    });
+    connectWS();
+    setInterval(refreshDetail, 4000);
+  </script>
+</body>
+</html>

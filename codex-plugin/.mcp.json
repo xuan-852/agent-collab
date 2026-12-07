@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "gemini_web_bridge": {
+      "command": "node",
+      "args": [
+        "ABSOLUTE_PATH_TO_GEMINI_WEB_BRIDGE/mcp-server.mjs"
+      ],
+      "startup_timeout_sec": 30,
+      "tool_timeout_sec": 360
+    }
+  }
+}

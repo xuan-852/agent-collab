@@ -1,0 +1,7 @@
+{
+  "name": "gemini-web-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP + Browser Extension bridge between Codex (Dot) and Gemini Web (gemini.google.com)."
+}

@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "name": "gemini-web-bridge",
+  "mcpServers": "./.mcp.json",
+  "description": "Send messages and attachments to Gemini Web (gemini.google.com) in your browser and read replies.",
+  "author": {
+    "name": "Local"
+  },
+  "interface": {
+    "capabilities": [],
+    "category": "Productivity",
+    "defaultPrompt": null,
+    "developerName": "Local",
+    "displayName": "Gemini Web Bridge",
+    "shortDescription": "与浏览器网页端 Gemini 双向发消息、传附件并读取回复",
+    "longDescription": "Connect Codex (Dot) to Gemini Web (gemini.google.com) in your local browser via MCP and a browser extension, supporting sending messages, attaching files, and reading replies."
+  }
+}

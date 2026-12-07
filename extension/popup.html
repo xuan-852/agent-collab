@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Gemini Web Bridge</title>
+  <style>
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #13151a;
+      color: #e6e8ee;
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #1f2430;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+    .dot.ok {
+      background: #22c55e;
+    }
+    .card {
+      background: #1b1f29;
+      border: 1px solid #2a3040;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: #2a3040;
+      color: #d1d5db;
+    }
+    .btn:hover {
+      opacity: 0.9;
+    }
+    .tabs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .tab-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 6px;
+      background: #13151a;
+      border: 1px solid #262b38;
+    }
+    .tab-item.pinned {
+      border-color: #3b82f6;
+      background: #172033;
+    }
+    .tab-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .tab-title {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-url {
+      font-size: 11px;
+      color: #8b95a7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-text {
+      font-size: 11px;
+      color: #9ca3af;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Gemini Web Bridge</div>
+    <div class="badge">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusLabel">Disconnected</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="autoSendToggle">收到消息后自动发送</label>
+      <input type="checkbox" id="autoSendToggle" />
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <strong>已打开的 Gemini 对话</strong>
+      <button id="reconnectBtn" class="btn secondary">重连</button>
+    </div>
+    <div id="tabsList" class="tabs-list"></div>
+  </div>
+
+  <div class="status-text" id="lastStatus">Idle</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

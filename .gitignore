@@ -1,0 +1,13 @@
+gemini-web-bridge-plugin.zip
+__pycache__/
+*.py[cod]
+.venv/
+agent-collab/bin/
+agent-collab/rooms/
+agent-collab/logs/
+agent-collab/mailbox/
+agent-collab/worktrees/
+.env
+*.env
+*.sqlite*
+*.db
