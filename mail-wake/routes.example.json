@@ -1,0 +1,29 @@
+{
+  "project": "C:\\path\\to\\your\\project",
+  "host": "127.0.0.1",
+  "port": 8765,
+  "pollMs": 5000,
+  "maxHopsPerWindow": 3,
+  "hopWindowMs": 600000,
+  "rateLimitCooldownMs": 900000,
+  "commandTimeoutMs": 1800000,
+  "agents": {
+    "GreenCastle": {
+      "enabled": true,
+      "adapter": "antigravity",
+      "sessionId": null
+    },
+    "BlueLake": {
+      "enabled": true,
+      "adapter": "codex",
+      "sessionId": null,
+      "fallbackLast": false
+    },
+    "RedHarbor": {
+      "enabled": true,
+      "adapter": "opencode",
+      "sessionId": null,
+      "fallbackContinue": false
+    }
+  }
+}

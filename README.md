@@ -1,11 +1,12 @@
 # 本地多 Agent 协作工具（Agent Collab）
 
-一套面向真实工程落地的本地多 Agent 协作工具箱，四个组件可以**按需拆分使用**，也可以串成完整闭环：
+一套面向真实工程落地的本地多 Agent 协作工具箱，五个组件可以**按需拆分使用**，也可以串成完整闭环：
 
 1. **Gemini Web Bridge（根目录）**：零 npm 依赖的本地 MCP + 浏览器扩展桥，让 Codex / OpenCode 等 MCP 客户端直接向浏览器里的 **Gemini 网页端（`gemini.google.com`）** 发送消息与本地附件并取回评审（跨 Windows / macOS / Linux）。
-2. **Local Task Node（`local-task-node/`，命令 `task`）**：零第三方依赖的确定性本机任务账本 + 进程指纹监控 + 终端实时卡点看板（`task watch`），专门管 OpenCode CLI 等长耗时本机任务的开工、完工、防双跑、断电对账和 Gemini 评审捞回。
-3. **Agent Collab Hub（`agent-collab/`）**：Windows 下的多 Agent 协作房间、Web 控制台与桌面浮窗 HUD，支持调度本机 **Codex CLI** 与 **Antigravity (`agy`) CLI**。
-4. **Dot 事件桥（`agent-collab/hub/dot_events.py`）**：将指定项目邮箱里的 `work.completed` 完成事件转发给已订阅的 Dot。
+2. **Mail Wake Dispatcher（`mail-wake/`）**：零 npm 依赖的**邮件主动唤醒调度器**，监听本地 Agent Mail 收件箱，收到 `ack_required: true` / `urgent` / `[WAKE]` / `[REVIEW]` 邮件时自动唤醒 **Antigravity、Codex 或 OpenCode**（支持 `[session:<id>]` 定向会话路由、防死循环跳数限制、限流自动冷却和崩溃不盲目重放）。
+3. **Local Task Node（`local-task-node/`，命令 `task`）**：零第三方依赖的确定性本机任务账本 + 进程指纹监控 + 终端实时卡点看板（`task watch`），专门管 OpenCode CLI 等长耗时本机任务的开工、完工、防双跑、断电对账和 Gemini 评审捞回。
+4. **Agent Collab Hub（`agent-collab/`）**：Windows 下的多 Agent 协作房间、Web 控制台与桌面浮窗 HUD，支持调度本机 **Codex CLI** 与 **Antigravity (`agy`) CLI**。
+5. **Dot 事件桥（`agent-collab/hub/dot_events.py`）**：将指定项目邮箱里的 `work.completed` 完成事件转发给已订阅的 Dot。
 
 > **第三方依赖说明**：Agent Mail 为独立运行的第三方服务，需自行安装与配置（当前本机使用 [mcp_agent_mail_rust](https://github.com/Dicklesworthstone/mcp_agent_mail_rust)）。本项目不包含该服务的源码或二进制，请先查阅上游许可证。
 
@@ -58,7 +59,16 @@ node --test test/*.test.mjs
 
 ---
 
-## 二、Local Task Node（`local-task-node/`，推荐配合 OpenCode CLI 使用）
+## 二、Mail Wake Dispatcher（`mail-wake/`，发邮件自动唤醒本机 Agent）
+
+本机常驻调度器（零 npm 依赖），让本机各个 Agent 之间通过 Agent Mail 互相发一封带 `ack_required: true` 或 `[WAKE]` / `[REVIEW]` 的邮件，就能自动拉起对应的 **Antigravity / Codex / OpenCode** 会话开工；普通同步邮件不唤醒、零额度消耗。
+
+- 详细配置与 PM2 常驻说明见 [mail-wake/README.md](mail-wake/README.md)。
+- 路由模板见 [mail-wake/routes.example.json](mail-wake/routes.example.json)。
+
+---
+
+## 三、Local Task Node（`local-task-node/`，推荐配合 OpenCode CLI 使用）
 
 解决“云端总控断线后不知道本机进程死活、重复派单、看不清任务到底卡在哪”的痛点。零第三方依赖，仅需 Python 3.10+。
 
@@ -73,17 +83,18 @@ task watch               # 打开实时刷新的终端卡点看板
 
 ---
 
-## 三、Agent Collab Hub 与 Dot 事件桥（Windows 进阶）
+## 四、Agent Collab Hub 与 Dot 事件桥（Windows 进阶）
 
 完整安装与启动步骤见 [agent-collab/README.md](agent-collab/README.md)。运行数据默认写入 `~/.agent-collab`，Dot 事件配置默认位于 `~/.config/agent-collab/dot-events.env`。
 
 ---
 
-## 四、关于 OpenCode 接入方式的对照表
+## 五、关于 OpenCode 接入方式的对照表
 
 | 场景 | 状态 | 怎么用 |
 | :--- | :--- | :--- |
 | **OpenCode 调用网页 Gemini 做评审** | ✅ 已支持 | 在 `opencode.json` 配置 `gemini_web_bridge` MCP 即可。 |
+| **发 Agent Mail 自动唤醒 OpenCode 开工** | ✅ 已支持 | 使用 `mail-wake/`，在 `routes.json` 启用 `adapter: "opencode"`，收到 `[WAKE]`/`[REVIEW]`/`ack_required: true` 邮件即可自动唤醒指定或新建 OpenCode 会话。 |
 | **由 Dot / 本机节点隔离执行 OpenCode CLI 并落盘对账** | ✅ 已支持 | 通过 `local-task-node`（`task add --cmd "opencode run ..."` + `task run` / `task serve` + `task watch`）实现开工/完工记录、防双跑与崩溃对账。 |
 | **Hub 摘要员借用 OpenCode API 配置** | ✅ 已支持 | `agent-collab` 可选摘要功能会读取 `opencode.json` 中的 OpenAI 兼容 provider。 |
 | **OpenCode 直接作为 Hub 群聊房间发言节点** | ⏳ 暂未内置 | `agent-collab/hub/adapters.py` 目前内置了 `Codex CLI` 与 `Antigravity (agy) CLI`，尚未内置 `OpenCodeAdapter`。 |
